@@ -98,7 +98,6 @@
   .events div:last-child{border-bottom:none}
   .events div b{color:var(--txt)}
 
-  /* Config panel */
   .cfg-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
   .field{grid-column:span 3;display:flex;flex-direction:column;gap:6px}
   .field label{font-size:.72rem;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:700}
@@ -188,7 +187,6 @@
 
   <div id="banner" class="banner"></div>
 
-  <!-- ===== LIVE TELEMETRY ===== -->
   <div class="grid">
     <div class="card c3">
       <h2>Power Source</h2>
@@ -203,6 +201,9 @@
     <div class="card c3">
       <h2>Electrical</h2>
       <div class="big"><span id="amps">—</span><span class="unit">A</span></div>
+      <div class="row"><span class="k">Signed</span><b><span id="rawA">—</span> A</b></div>
+      <div class="row"><span class="k">Direction</span><b><span id="dirPill" class="pill info">—</span></b></div>
+      <div class="row"><span class="k">Reverse</span><b><span id="revA">—</span> A</b></div>
       <div class="row"><span class="k">Watts</span><b><span id="watts">—</span> W</b></div>
       <div class="row"><span class="k">Bus</span><b><span id="bus">—</span> V</b></div>
     </div>
@@ -254,7 +255,6 @@
     </div>
   </div>
 
-  <!-- ===== CONFIG PANEL ===== -->
   <div class="card c12" style="margin-top:14px">
     <h2>Remote Configuration → ESP32</h2>
     <div class="cfg-grid" id="cfgGrid">
@@ -339,7 +339,6 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getDatabase, ref, onValue, set, get, update }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-/* ================= FIREBASE CONFIG ================= */
 const firebaseConfig = {
   apiKey: "YOUR_FIREBASE_WEB_API_KEY",
   authDomain: "project-5b9de.firebaseapp.com",
@@ -360,14 +359,12 @@ const num = (v,d=2) => (v===null||v===undefined||Number.isNaN(v)) ? "—" : Numb
 
 let lastUpdate = 0;
 
-/* ================= CONNECTION ================= */
 onValue(ref(db, ".info/connected"), s => {
   const on = s.val() === true;
   $("dot").classList.toggle("on", on);
   $("connTxt").textContent = on ? "Connected" : "Disconnected";
 });
 
-/* ================= LIVE TELEMETRY ================= */
 onValue(ref(db, LIVE_PATH), snap => {
   const d = snap.val();
   if (!d) { $("connTxt").textContent = "Waiting for device…"; return; }
@@ -378,21 +375,34 @@ onValue(ref(db, LIVE_PATH), snap => {
 });
 
 function render(d){
-  /* source + fault */
   const src = d.source ?? "—";
   $("source").textContent = src;
   $("source").style.color = src==="SMPS" ? "var(--ok)" : src==="BATTERY" ? "var(--bat)" : "var(--bad)";
   $("faultTxt").textContent = d.fault ?? "—";
 
   $("pwmPill").textContent = "PWM " + (d.pwm ?? 0) + "/255";
-  $("retryPill").style.display = d.autoRetry ? "inline-flex" : "none";
+  $("retryPill").style.display = (d.autoRetry ? "inline-flex" : "none");
 
-  /* electrical */
+  /* electrical + signed current */
   $("amps").textContent  = num(d.amps,3);
+  const raw = Number(d.rawA ?? 0);
+  $("rawA").textContent  = num(raw,3);
+  $("revA").textContent  = num(d.revA ?? 0,3);
   $("watts").textContent = num(d.watts,3);
   $("bus").textContent   = num(d.bus,2);
 
-  /* inputs */
+  const dirPill = $("dirPill");
+  if (raw < -0.002) {
+    dirPill.textContent = "REVERSE";
+    dirPill.className = "pill bad";
+  } else if (raw > 0.002) {
+    dirPill.textContent = "FORWARD";
+    dirPill.className = "pill ok";
+  } else {
+    dirPill.textContent = "IDLE";
+    dirPill.className = "pill info";
+  }
+
   $("smps").textContent = num(d.smps,2);
   $("battery").textContent = num(d.battery,2);
   $("stability").textContent = num(d.stability,0);
@@ -400,7 +410,6 @@ function render(d){
   $("stabBar").style.width = st+"%";
   $("stabBar").style.background = st>70?"var(--ok)":st>40?"var(--warn)":"var(--bad)";
 
-  /* health */
   const h = d.health;
   $("health").textContent = (h===null||h<0)?"—":num(h,0);
   $("anomaly").textContent = (d.anomaly===null||d.anomaly<0)?"—":num(d.anomaly,0);
@@ -409,13 +418,11 @@ function render(d){
   $("healthBar").style.width = hv+"%";
   $("healthBar").style.background = hv>75?"var(--ok)":hv>45?"var(--warn)":"var(--bad)";
 
-  /* battery */
   const soc = Math.max(0,Math.min(100,d.soc??0));
   $("soc").textContent = num(d.soc,0);
   $("socBar").style.width = soc+"%";
   $("runtime").textContent = (d.runtime===null||d.runtime<0)?"N/A":num(d.runtime,0)+" min";
 
-  /* passport */
   $("wh").textContent = num(d.wh,3);
   $("hours").textContent = num(d.hours,3);
   $("peak").textContent = num(d.peak,3);
@@ -424,20 +431,17 @@ function render(d){
   $("failures").textContent = d.failures ?? 0;
   $("faults").textContent = d.faults ?? 0;
 
-  /* active limits */
   $("r_ratedA").textContent = num(d.ratedA,2);
   $("r_tripA").textContent = num(d.tripA,2);
   $("r_hardTripA").textContent = num(d.hardTripA,2);
   $("r_maxW").textContent = num(d.maxW,1);
   $("r_duty").textContent = d.duty ?? "—";
 
-  /* events */
   const ev = Array.isArray(d.events)?d.events:[];
   $("events").innerHTML = ev.length
     ? ev.map(e=>`<div>• ${esc(String(e))}</div>`).join("")
     : "<div>No events</div>";
 
-  /* banner */
   const b = $("banner");
   if(d.fault && d.fault!=="OK"){
     b.className="banner bad";
@@ -458,14 +462,12 @@ function esc(s){
   return s.replace(/[&<>"']/g,c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
 
-/* ================= CONFIG PANEL ================= */
 const CFG_FIELDS = [
   "duty","ratedA","tripA","hardTripA","maxW",
   "smpsLowV","smpsOkV","batFailV","batOkV",
   "batAh","controlA","smpsCal","batCal"
 ];
 
-/* load current config on start */
 async function loadConfig(){
   try{
     const snap = await get(ref(db, CFG_PATH));
@@ -491,7 +493,6 @@ $("btnApply").addEventListener("click", async () => {
   });
   payload.autoRetry = $("autoRetry").checked;
 
-  /* basic sanity before writing */
   if(payload.tripA < payload.ratedA){ payload.tripA = payload.ratedA; toast("Trip<rated → bumped to rated","warn"); }
   if(payload.hardTripA < payload.tripA){ payload.hardTripA = payload.tripA; }
   if(payload.smpsOkV < payload.smpsLowV + 0.2) payload.smpsOkV = payload.smpsLowV + 0.2;
@@ -517,7 +518,6 @@ $("btnReset").addEventListener("click", async () => {
   }
 });
 
-/* ================= TOAST ================= */
 let toastTimer=null;
 function toast(msg, kind){
   const t = $("toast");
@@ -527,7 +527,6 @@ function toast(msg, kind){
   toastTimer = setTimeout(()=> t.className = "toast", 2400);
 }
 
-/* ================= STALENESS ================= */
 setInterval(()=>{
   if(!lastUpdate) return;
   const age = (Date.now()-lastUpdate)/1000;
