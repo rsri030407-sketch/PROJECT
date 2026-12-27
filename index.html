@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MotorGuard 360 — Live Dashboard</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#131a2e; --panel2:#1a2340; --line:#26304d;
+    --txt:#e8eefc; --muted:#8b97b8; --ok:#2ee6a6; --warn:#ffc857;
+    --bad:#ff5d73; --accent:#5b8cff; --bat:#f4a261;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:radial-gradient(1200px 600px at 20% -10%,#1b2547 0%,var(--bg) 55%);
+    color:var(--txt);min-height:100vh;padding:18px;
+  }
+  header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:1.35rem;margin:0;letter-spacing:.5px}
+  h1 span{color:var(--accent)}
+  .conn{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);box-shadow:0 0 10px var(--bad)}
+  .dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+  .card{
+    background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line);border-radius:16px;padding:16px;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  .card h2{font-size:.72rem;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+  .big{font-size:2rem;font-weight:700;line-height:1}
+  .unit{font-size:.9rem;color:var(--muted);margin-left:4px}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.06);font-size:.9rem}
+  .row:last-child{border-bottom:none}
+  .row b{font-weight:600}
+  .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700}
+  .pill.ok{background:rgba(46,230,166,.15);color:var(--ok)}
+  .pill.warn{background:rgba(255,200,87,.15);color:var(--warn)}
+  .pill.bad{background:rgba(255,93,115,.15);color:var(--bad)}
+  .bar{height:10px;border-radius:6px;background:#0d1428;overflow:hidden;margin-top:8px}
+  .bar > i{display:block;height:100%;border-radius:6px;transition:width .5s}
+  .events{max-height:220px;overflow:auto;font-size:.82rem;font-family:ui-monospace,Consolas,monospace}
+  .events div{padding:4px 0;border-bottom:1px dashed rgba(255,255,255,.06);color:var(--muted)}
+  .events div b{color:var(--txt)}
+  .full{grid-column:1/-1}
+  .banner{padding:12px 16px;border-radius:12px;margin-bottom:14px;font-weight:600;display:none}
+  .banner.bad{display:block;background:rgba(255,93,115,.15);border:1px solid var(--bad);color:var(--bad)}
+  .banner.warn{display:block;background:rgba(255,200,87,.12);border:1px solid var(--warn);color:var(--warn)}
+  footer{margin-top:18px;color:var(--muted);font-size:.75rem;text-align:center}
+  @media(max-width:520px){.big{font-size:1.6rem}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MotorGuard <span>360</span> — Live</h1>
+  <div class="conn"><span id="dot" class="dot"></span><span id="connTxt">Connecting…</span></div>
+</header>
+
+<div id="banner" class="banner"></div>
+
+<div class="grid">
+  <!-- Power source -->
+  <div class="card">
+    <h2>Power Source</h2>
+    <div class="big" id="source">—</div>
+    <div style="margin-top:10px">
+      <span class="pill" id="faultPill">—</span>
+      <span class="pill" id="pwmPill">PWM —</span>
+    </div>
+  </div>
+
+  <!-- Electrical -->
+  <div class="card">
+    <h2>Electrical</h2>
+    <div class="big"><span id="amps">—</span><span class="unit">A</span></div>
+    <div class="row"><span>Watts</span><b><span id="watts">—</span> W</b></div>
+    <div class="row"><span>Bus V</span><b><span id="bus">—</span> V</b></div>
+  </div>
+
+  <!-- Inputs -->
+  <div class="card">
+    <h2>Supply Inputs</h2>
+    <div class="row"><span>SMPS</span><b><span id="smps">—</span> V</b></div>
+    <div class="row"><span>Battery</span><b><span id="battery">—</span> V</b></div>
+    <div class="row"><span>Stability</span><b><span id="stability">—</span> %</b></div>
+    <div class="bar"><i id="stabBar" style="width:0%;background:var(--ok)"></i></div>
+  </div>
+
+  <!-- Motor health -->
+  <div class="card">
+    <h2>Motor Health</h2>
+    <div class="big"><span id="health">—</span><span class="unit">%</span></div>
+    <div class="row"><span>Anomaly</span><b><span id="anomaly">—</span> %</b></div>
+    <div class="row"><span>Baseline n</span><b id="baseN">—</b></div>
+    <div class="bar"><i id="healthBar" style="width:0%;background:var(--accent)"></i></div>
+  </div>
+
+  <!-- Battery -->
+  <div class="card">
+    <h2>Battery Estimate</h2>
+    <div class="big"><span id="soc">—</span><span class="unit">%</span></div>
+    <div class="row"><span>Runtime</span><b id="runtime">—</b></div>
+    <div class="bar"><i id="socBar" style="width:0%;background:var(--bat)"></i></div>
+  </div>
+
+  <!-- Digital passport -->
+  <div class="card">
+    <h2>Digital Passport</h2>
+    <div class="row"><span>Energy</span><b><span id="wh">—</span> Wh</b></div>
+    <div class="row"><span>Hours</span><b id="hours">—</b></div>
+    <div class="row"><span>Peak</span><b><span id="peak">—</span> A</b></div>
+    <div class="row"><span>Starts / Switches</span><b><span id="starts">—</span> / <span id="switches">—</span></b></div>
+    <div class="row"><span>Failures / Faults</span><b><span id="failures">—</span> / <span id="faults">—</span></b></div>
+  </div>
+
+  <!-- Events -->
+  <div class="card full">
+    <h2>Event Log</h2>
+    <div class="events" id="events">—</div>
+  </div>
+</div>
+
+<footer>MotorGuard 360 · Firebase Realtime Database · <span id="upd">—</span></footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* ------------------------------------------------------------------
+   FIREBASE CONFIG
+   Use the SAME project as the ESP32.
+   For a public read-only dashboard, rely on database rules
+   (".read": true on /motorguard360/live) and leave apiKey as below.
+   If your rules require auth, add signInAnonymously / custom token.
+------------------------------------------------------------------- */
+const firebaseConfig = {
+  apiKey: "YOUR_FIREBASE_WEB_API_KEY",
+  authDomain: "project-5b9de.firebaseapp.com",
+  databaseURL: "https://project-5b9de-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "project-5b9de",
+  storageBucket: "project-5b9de.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+const DB_PATH = "motorguard360/live";
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+
+const $ = id => document.getElementById(id);
+const num = (v, d=2) => (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toFixed(d);
+
+let lastUpdate = 0;
+
+/* ---------- Connection status ---------- */
+const liveRef = ref(db, DB_PATH);
+const connRef = ref(db, ".info/connected");
+onValue(connRef, snap => {
+  const on = snap.val() === true;
+  $("dot").classList.toggle("on", on);
+  $("connTxt").textContent = on ? "Connected" : "Disconnected";
+});
+
+/* ---------- Live data ---------- */
+onValue(liveRef, snap => {
+  const d = snap.val();
+  if (!d) { $("connTxt").textContent = "No data yet"; return; }
+  render(d);
+}, err => {
+  console.error(err);
+  $("connTxt").textContent = "Read error: " + err.code;
+});
+
+function render(d){
+  /* Source + fault */
+  $("source").textContent = d.source ?? "—";
+  $("source").style.color =
+    d.source === "SMPS" ? "var(--ok)" :
+    d.source === "BATTERY" ? "var(--bat)" : "var(--bad)";
+
+  const faultPill = $("faultPill");
+  faultPill.textContent = d.fault ?? "—";
+  faultPill.className = "pill " + ((d.fault === "OK") ? "ok" : "bad");
+
+  $("pwmPill").textContent = "PWM " + (d.pwm ?? 0) + "%";
+
+  /* Electrical */
+  $("amps").textContent  = num(d.amps, 3);
+  $("watts").textContent = num(d.watts, 3);
+  $("bus").textContent   = num(d.bus, 2);
+
+  /* Inputs */
+  $("smps").textContent     = num(d.smps, 2);
+  $("battery").textContent  = num(d.battery, 2);
+  $("stability").textContent = num(d.stability, 0);
+  const stab = Math.max(0, Math.min(100, d.stability ?? 0));
+  $("stabBar").style.width = stab + "%";
+  $("stabBar").style.background = stab > 70 ? "var(--ok)" : stab > 40 ? "var(--warn)" : "var(--bad)";
+
+  /* Health */
+  const h = d.health;
+  $("health").textContent = (h === null || h < 0) ? "—" : num(h, 0);
+  $("anomaly").textContent = (d.anomaly === null || d.anomaly < 0) ? "—" : num(d.anomaly, 0);
+  $("baseN").textContent = d.baseN ?? "—";
+  const hv = (h === null || h < 0) ? 0 : Math.max(0, Math.min(100, h));
+  $("healthBar").style.width = hv + "%";
+  $("healthBar").style.background = hv > 75 ? "var(--ok)" : hv > 45 ? "var(--warn)" : "var(--bad)";
+
+  /* Battery */
+  const soc = Math.max(0, Math.min(100, d.soc ?? 0));
+  $("soc").textContent = num(d.soc, 0);
+  $("socBar").style.width = soc + "%";
+  $("runtime").textContent = (d.runtime === null || d.runtime < 0)
+    ? "N/A" : num(d.runtime, 0) + " min";
+
+  /* Passport */
+  $("wh").textContent       = num(d.wh, 3);
+  $("hours").textContent    = num(d.hours, 3);
+  $("peak").textContent     = num(d.peak, 3);
+  $("starts").textContent   = d.starts ?? 0;
+  $("switches").textContent = d.switches ?? 0;
+  $("failures").textContent = d.failures ?? 0;
+  $("faults").textContent   = d.faults ?? 0;
+
+  /* Events */
+  const ev = Array.isArray(d.events) ? d.events : [];
+  const box = $("events");
+  box.innerHTML = ev.length
+    ? ev.map(e => `<div>• ${escapeHtml(String(e))}</div>`).join("")
+    : "<div>No events</div>";
+
+  /* Banner */
+  const banner = $("banner");
+  if (d.fault && d.fault !== "OK") {
+    banner.className = "banner bad";
+    banner.textContent = "⚠ FAULT: " + d.fault + " — motor is off. Inspect locally.";
+  } else if (d.source === "NONE") {
+    banner.className = "banner bad";
+    banner.textContent = "⚠ No power source — motor off, alarm active.";
+  } else if (d.source === "BATTERY") {
+    banner.className = "banner warn";
+    banner.textContent = "Running on battery backup — SMPS unavailable or weak.";
+  } else {
+    banner.className = "banner";
+    banner.textContent = "";
+  }
+
+  /* Updated time */
+  lastUpdate = Date.now();
+  $("upd").textContent = "Updated " + new Date(lastUpdate).toLocaleTimeString();
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+/* ---------- Staleness watchdog ---------- */
+setInterval(() => {
+  if (!lastUpdate) return;
+  const age = (Date.now() - lastUpdate) / 1000;
+  if (age > 15 && $("connTxt").textContent === "Connected") {
+    $("connTxt").textContent = "Stale (" + Math.round(age) + "s)";
+  }
+}, 2000);
+
+window.addEventListener("beforeunload", () => off(liveRef));
+</script>
+</body>
+</html>
