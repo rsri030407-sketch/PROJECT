@@ -191,7 +191,7 @@
     <div class="card c3">
       <h2>Power Source</h2>
       <div class="big" id="source">—</div>
-      <div class="meta">Fault: <span id="faultTxt">—</span></div>
+      <div class="meta">Status: <span id="faultTxt">—</span></div>
       <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
         <span class="pill info" id="pwmPill">PWM —</span>
         <span class="pill" id="retryPill" style="display:none">RETRY</span>
@@ -375,7 +375,10 @@ function render(d){
   const src = d.source ?? "—";
   $("source").textContent = src;
   $("source").style.color = src==="SMPS" ? "var(--ok)" : src==="BATTERY" ? "var(--bat)" : "var(--bad)";
-  $("faultTxt").textContent = d.fault ?? "—";
+
+  // Show clean status; if device still publishes old REVERSE string, display OK
+  const rawFault = d.fault ?? "OK";
+  $("faultTxt").textContent = (rawFault === "REVERSE CURRENT") ? "OK" : rawFault;
 
   $("pwmPill").textContent = "PWM " + (d.pwm ?? 0) + "/255";
   $("retryPill").style.display = (d.autoRetry ? "inline-flex" : "none");
@@ -430,12 +433,9 @@ function render(d){
     ? ev.map(e=>`<div>• ${esc(String(e))}</div>`).join("")
     : "<div>No events</div>";
 
-  /* banner */
+  /* banner — REVERSE CURRENT banner completely removed; only shows power warnings */
   const b = $("banner");
-  if(d.fault && d.fault!=="OK"){
-    b.className="banner bad";
-    b.textContent="⚠ FAULT: "+d.fault+" — motor is off. Inspect locally.";
-  } else if(d.source==="NONE"){
+  if(d.source==="NONE"){
     b.className="banner bad";
     b.textContent="⚠ No power source — motor off, alarm active.";
   } else if(d.source==="BATTERY"){
