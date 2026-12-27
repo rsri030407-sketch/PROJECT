@@ -201,9 +201,6 @@
     <div class="card c3">
       <h2>Electrical</h2>
       <div class="big"><span id="amps">—</span><span class="unit">A</span></div>
-      <div class="row"><span class="k">Signed</span><b><span id="rawA">—</span> A</b></div>
-      <div class="row"><span class="k">Direction</span><b><span id="dirPill" class="pill info">—</span></b></div>
-      <div class="row"><span class="k">Reverse</span><b><span id="revA">—</span> A</b></div>
       <div class="row"><span class="k">Watts</span><b><span id="watts">—</span> W</b></div>
       <div class="row"><span class="k">Bus</span><b><span id="bus">—</span> V</b></div>
     </div>
@@ -383,26 +380,12 @@ function render(d){
   $("pwmPill").textContent = "PWM " + (d.pwm ?? 0) + "/255";
   $("retryPill").style.display = (d.autoRetry ? "inline-flex" : "none");
 
-  /* electrical + signed current */
+  /* electrical */
   $("amps").textContent  = num(d.amps,3);
-  const raw = Number(d.rawA ?? 0);
-  $("rawA").textContent  = num(raw,3);
-  $("revA").textContent  = num(d.revA ?? 0,3);
   $("watts").textContent = num(d.watts,3);
   $("bus").textContent   = num(d.bus,2);
 
-  const dirPill = $("dirPill");
-  if (raw < -0.002) {
-    dirPill.textContent = "REVERSE";
-    dirPill.className = "pill bad";
-  } else if (raw > 0.002) {
-    dirPill.textContent = "FORWARD";
-    dirPill.className = "pill ok";
-  } else {
-    dirPill.textContent = "IDLE";
-    dirPill.className = "pill info";
-  }
-
+  /* supply inputs */
   $("smps").textContent = num(d.smps,2);
   $("battery").textContent = num(d.battery,2);
   $("stability").textContent = num(d.stability,0);
@@ -410,6 +393,7 @@ function render(d){
   $("stabBar").style.width = st+"%";
   $("stabBar").style.background = st>70?"var(--ok)":st>40?"var(--warn)":"var(--bad)";
 
+  /* motor health */
   const h = d.health;
   $("health").textContent = (h===null||h<0)?"—":num(h,0);
   $("anomaly").textContent = (d.anomaly===null||d.anomaly<0)?"—":num(d.anomaly,0);
@@ -418,11 +402,13 @@ function render(d){
   $("healthBar").style.width = hv+"%";
   $("healthBar").style.background = hv>75?"var(--ok)":hv>45?"var(--warn)":"var(--bad)";
 
+  /* battery */
   const soc = Math.max(0,Math.min(100,d.soc??0));
   $("soc").textContent = num(d.soc,0);
   $("socBar").style.width = soc+"%";
   $("runtime").textContent = (d.runtime===null||d.runtime<0)?"N/A":num(d.runtime,0)+" min";
 
+  /* passport */
   $("wh").textContent = num(d.wh,3);
   $("hours").textContent = num(d.hours,3);
   $("peak").textContent = num(d.peak,3);
@@ -431,17 +417,20 @@ function render(d){
   $("failures").textContent = d.failures ?? 0;
   $("faults").textContent = d.faults ?? 0;
 
+  /* active limits */
   $("r_ratedA").textContent = num(d.ratedA,2);
   $("r_tripA").textContent = num(d.tripA,2);
   $("r_hardTripA").textContent = num(d.hardTripA,2);
   $("r_maxW").textContent = num(d.maxW,1);
   $("r_duty").textContent = d.duty ?? "—";
 
+  /* events */
   const ev = Array.isArray(d.events)?d.events:[];
   $("events").innerHTML = ev.length
     ? ev.map(e=>`<div>• ${esc(String(e))}</div>`).join("")
     : "<div>No events</div>";
 
+  /* banner */
   const b = $("banner");
   if(d.fault && d.fault!=="OK"){
     b.className="banner bad";
