@@ -279,12 +279,12 @@ function render(){
   $(box).classList.toggle("selected",src===source);text(val,fmt(voltage));text(state,!finite(voltage)?"Awaiting reading":src===source?"Selected source":voltage<1?"No supply":"Not selected");bar(rail,finite(voltage)?voltage/13.2*100:null);
  }
  text("stability",fmt(d.stability,0));bar("stabBar",d.stability);text("powerFailures",fmt(d.failures,0));text("powerSwitches",fmt(d.switches,0));
- const h=finite(d.health)&&d.health>=0?d.health:null;ring("healthRing",h);text("health",fmt(h,0));text("healthStatus",h===null?"Unassessed":h>=85?"Low deviation":h>=60?"Monitor deviation":"High deviation");text("anomaly",fmt(finite(d.anomaly)&&d.anomaly>=0?d.anomaly:null,1));text("baseN",fmt(d.baseN,0));text("baseA",fmt(d.baseA,3));
- const soc=finite(d.soc)&&d.soc>=0?d.soc:null;ring("socRing",soc);text("soc",fmt(soc,0));text("runtime",finite(d.runtime)&&d.runtime>=0?fmt(d.runtime,0)+" min estimated":"Runtime unavailable");
+ const h=finite(d.health)&&d.health>=0?d.health:null;ring("healthRing",h);text("health",fmt(h,0));text("healthStatus",h===null?(finite(d.baseN)&&d.baseN<60?"Learning baseline":"Unassessed"):h>=85?"Low deviation":h>=60?"Monitor deviation":"High deviation");text("anomaly",fmt(finite(d.anomaly)&&d.anomaly>=0?d.anomaly:null,1));text("baseN",fmt(d.baseN,0));text("baseA",fmt(d.baseA,3));
+ const soc=finite(d.soc)&&d.soc>=0?d.soc:null;ring("socRing",soc);text("soc",fmt(soc,0));text("runtime",finite(d.runtime)&&d.runtime>=0?fmt(d.runtime,0)+" min estimated":!finite(d.battery)||d.battery<1?"Battery reading unavailable":!finite(d.batAh)||d.batAh<=0?"Set battery capacity":src!=="BATTERY"?"Available on battery operation":"Runtime unavailable");
  text("activeCapacity",fmt(d.batAh,1));text("activeBatLow",fmt(d.batFailV,1));text("activeBatHigh",fmt(d.batOkV,1));
  text("r_startupGraceMs",fmt(d.startupGraceMs,0));
  for(const k of ["ratedA","tripA","hardTripA","maxW","duty"])text("r_"+k,fmt(d[k],k==="duty"?0:2));
- text("retryPill",typeof d.autoRetry==="boolean"?(d.autoRetry?"Enabled":"Disabled"):"—");
+ text("retryPill",typeof d.autoRetry==="boolean"||finite(d.autoRetry)?(d.autoRetry?"Enabled":"Disabled"):"—");
  for(const k of ["wh","hours","peak","starts","switches","failures","faults"])text(k,fmt(k==="peak"?positive(d[k]):d[k],["wh","hours","peak"].includes(k)?2:0));
  text("uptime",formatDuration(d.uptimeMs));
  renderEvents(d.events);
