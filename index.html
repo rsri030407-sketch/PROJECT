@@ -175,7 +175,7 @@ dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);b
  <div class="three-grid">
  <article class="card"><div class="card-head"><div><h2>Motor health</h2><p>Electrical anomaly indicator</p></div><svg class="ico card-icon"><use href="#i-wave"/></svg></div><div class="ring-row"><div class="ring green"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="fill" id="healthRing" cx="50" cy="50" r="42"/></svg><div class="ring-inner"><strong id="health">—</strong><small>Score / 100</small></div></div><div class="ring-copy"><strong id="healthStatus">Unassessed</strong><p>Compared with the learned electrical baseline.</p></div></div><div class="detail-row"><span>Anomaly score</span><b><span id="anomaly">—</span>%</b></div><div class="detail-row"><span>Baseline samples</span><b id="baseN">—</b></div><div class="detail-row"><span>Reference current</span><b><span id="baseA">—</span> A</b></div></article>
  <article class="card"><div class="card-head"><div><h2>Battery readiness</h2><p>3S pack · voltage-based estimate</p></div><svg class="ico card-icon"><use href="#i-battery"/></svg></div><div class="ring-row"><div class="ring"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="fill" id="socRing" cx="50" cy="50" r="42"/></svg><div class="ring-inner"><strong id="soc">—</strong><small>Charge %</small></div></div><div class="ring-copy"><strong id="runtime">—</strong><p>Estimated backup duration while operating on battery.</p></div></div><div class="detail-row"><span>Battery capacity</span><b><span id="activeCapacity">—</span> Ah</b></div><div class="detail-row"><span>Cutoff voltage</span><b><span id="activeBatLow">—</span> V</b></div><div class="detail-row"><span>Recovery voltage</span><b><span id="activeBatHigh">—</span> V</b></div></article>
- <article class="card"><div class="card-head"><div><h2>Active protection</h2><p>Limits reported by the controller</p></div><svg class="ico card-icon"><use href="#i-shield"/></svg></div><div class="detail-row"><span>Rated current</span><b><span id="r_ratedA">—</span> A</b></div><div class="detail-row"><span>Current trip</span><b><span id="r_tripA">—</span> A</b></div><div class="detail-row"><span>Hard current trip</span><b><span id="r_hardTripA">—</span> A</b></div><div class="detail-row"><span>Maximum power</span><b><span id="r_maxW">—</span> W</b></div><div class="detail-row"><span>Low-current threshold</span><b id="r_lowCurrentA">—</b></div><div class="detail-row"><span>Low-current delay (ms)</span><b id="r_lowCurrentDelayMs">—</b></div><div class="detail-row"><span>Startup grace (ms)</span><b id="r_startupGraceMs">—</b></div><div class="detail-row"><span>Target duty</span><b><span id="r_duty">—</span> / 255</b></div><div class="detail-row"><span>Auto-retry</span><b id="retryPill">—</b></div></article>
+ <article class="card"><div class="card-head"><div><h2>Active protection</h2><p>Limits reported by the controller</p></div><svg class="ico card-icon"><use href="#i-shield"/></svg></div><div class="detail-row"><span>Rated current</span><b><span id="r_ratedA">—</span> A</b></div><div class="detail-row"><span>Current trip</span><b><span id="r_tripA">—</span> A</b></div><div class="detail-row"><span>Hard current trip</span><b><span id="r_hardTripA">—</span> A</b></div><div class="detail-row"><span>Maximum power</span><b><span id="r_maxW">—</span> W</b></div><div class="detail-row"><span>Startup grace (ms)</span><b id="r_startupGraceMs">—</b></div><div class="detail-row"><span>Target duty</span><b><span id="r_duty">—</span> / 255</b></div><div class="detail-row"><span>Auto-retry</span><b id="retryPill">—</b></div></article>
  </div>
  </section>
  <section id="passport"><div class="sectionhead"><div><h2>Digital motor passport</h2><p>Lifetime counters reported from the controller</p></div></div>
@@ -226,13 +226,11 @@ const finite = v => typeof v === "number" && Number.isFinite(v);
 const fmt = (v, n=2) => finite(v) ? v.toFixed(n) : "—";
 const positive = v => finite(v) ? Math.abs(v) : null;
 const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
-const defaults = {duty:128,ratedA:.5,tripA:.65,hardTripA:1.5,maxW:20,smpsLowV:11,smpsOkV:11.6,batFailV:10.5,batOkV:11,batAh:0,controlA:.08,smpsCal:1,batCal:1,autoRetry:false,lowCurrentA:.005,lowCurrentDelayMs:5000,startupGraceMs:3000};
+const defaults = {duty:128,ratedA:.5,tripA:.65,hardTripA:1.5,maxW:20,smpsLowV:11,smpsOkV:11.6,batFailV:10.5,batOkV:11,batAh:0,controlA:.08,smpsCal:1,batCal:1,autoRetry:false,startupGraceMs:3000};
 const groups = {
  electricalFields:[
  ["ratedA","Rated current","A",.05,5,.01,"Motor nominal current"],
- ["lowCurrentA","Low-current threshold","A",.003,.05,.001,"Minimum running current"],
- ["lowCurrentDelayMs","Low-current delay","ms",2000,10000,1,"Continuous low-current duration"],
- ["startupGraceMs","Startup grace","ms",1500,10000,1,"Low-current protection startup delay"],
+ ["startupGraceMs","Startup grace","ms",1500,10000,1,"Delay before motor health assessment; overload protection remains active"],
  ["tripA","Overload trip","A",.05,6,.01,"Sustained current limit"],
  ["hardTripA","Hard current trip","A",.1,8,.01,"Immediate current limit"],
  ["maxW","Maximum input power","W",.5,100,.5,"Driver input power limit"],
@@ -284,7 +282,7 @@ function render(){
  const h=finite(d.health)&&d.health>=0?d.health:null;ring("healthRing",h);text("health",fmt(h,0));text("healthStatus",h===null?"Unassessed":h>=85?"Low deviation":h>=60?"Monitor deviation":"High deviation");text("anomaly",fmt(finite(d.anomaly)&&d.anomaly>=0?d.anomaly:null,1));text("baseN",fmt(d.baseN,0));text("baseA",fmt(d.baseA,3));
  const soc=finite(d.soc)&&d.soc>=0?d.soc:null;ring("socRing",soc);text("soc",fmt(soc,0));text("runtime",finite(d.runtime)&&d.runtime>=0?fmt(d.runtime,0)+" min estimated":"Runtime unavailable");
  text("activeCapacity",fmt(d.batAh,1));text("activeBatLow",fmt(d.batFailV,1));text("activeBatHigh",fmt(d.batOkV,1));
- text("r_lowCurrentA",fmt(d.lowCurrentA,3)+" A");text("r_lowCurrentDelayMs",fmt(d.lowCurrentDelayMs,0));text("r_startupGraceMs",fmt(d.startupGraceMs,0));
+ text("r_startupGraceMs",fmt(d.startupGraceMs,0));
  for(const k of ["ratedA","tripA","hardTripA","maxW","duty"])text("r_"+k,fmt(d[k],k==="duty"?0:2));
  text("retryPill",typeof d.autoRetry==="boolean"?(d.autoRetry?"Enabled":"Disabled"):"—");
  for(const k of ["wh","hours","peak","starts","switches","failures","faults"])text(k,fmt(k==="peak"?positive(d[k]):d[k],["wh","hours","peak"].includes(k)?2:0));
@@ -379,7 +377,7 @@ function startListeners(){
   const d=snap.val();liveError="";
   if(d&&typeof d==="object"){const sig=JSON.stringify(d);if(sig!==lastSignature){liveReceived=Date.now();liveUpdates++;lastSignature=sig;liveStamp=readEpoch(d);addPoint(d,liveStamp||liveReceived);}live=d;}
   else{live=null;liveStamp=0;liveUpdates=0;}
-  if(pending&&d&&["ratedA","tripA","hardTripA","maxW","duty","autoRetry","lowCurrentA","lowCurrentDelayMs","startupGraceMs"].every(k=>typeof pending[k]==="boolean"?Boolean(d[k])===pending[k]:finite(d[k])&&Math.abs(d[k]-pending[k])<0.001)){pending=null;notice="Motor protection settings match reported values. Verify remaining settings on the controller.";noticeType="ok";}
+  if(pending&&d&&["ratedA","tripA","hardTripA","maxW","duty","autoRetry","startupGraceMs"].every(k=>typeof pending[k]==="boolean"?Boolean(d[k])===pending[k]:finite(d[k])&&Math.abs(d[k]-pending[k])<0.001)){pending=null;notice="Motor protection settings match reported values. Verify remaining settings on the controller.";noticeType="ok";}
   if(!demo)render();
  },err=>{liveError=err.message;liveUpdates=0;updateStatus();});
  watch(CFG_PATH,snap=>{config=snap.val();configLoaded=true;configError="";if(!demo){if(!dirty&&!busy&&!pending)fill(config);else updateControls();}},err=>{configError=err.message;configLoaded=false;updateStatus();});
